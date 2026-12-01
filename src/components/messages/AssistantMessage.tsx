@@ -1,10 +1,16 @@
 import { useTranslate } from '../../i18n/index.js'
 import clsx from 'clsx'
-import { memo } from 'react'
-import { IconRefreshOutline16, IconWarningOutline16 } from '../base/icons.js'
+import { memo, useState } from 'react'
+import {
+  IconChartOutline16,
+  IconRefreshOutline16,
+  IconWarningOutline16,
+} from '../base/icons.js'
 import { describeReply } from '../../services/chat/describe.js'
 import { canContinueReply } from '../../services/chat/reply.js'
-import { continueReply, regenerateReply } from '../../services/chat/store.js'
+import { continueReply, regenerateReply, useChatStore } from '../../services/chat/store.js'
+import { costOf } from '../../services/cost.js'
+import { openTopUp } from '../../services/native/topUp.js'
 import { stopReadAloud } from '../../services/speech/readAloud.js'
 import type { AssistantMessage as AssistantMessageType } from '../../services/chat/types.js'
 import { openSettings } from '../settings/settingsDialogState.js'
@@ -15,6 +21,7 @@ import { SiteThumbnails } from '../search/SiteLogo.js'
 import { toggleSearchPanel, useSearchPanel } from '../search/searchPanelState.js'
 import { ReadAloudButton } from './ReadAloudButton.js'
 import { CopyButton } from './CopyButton.js'
+import { RoundUsageSheet } from './RoundUsageSheet.js'
 import { ReplyArea } from './ReplyArea.js'
 import { useReplyView } from './useReplyView.js'
 import {
@@ -23,8 +30,6 @@ import {
   type SelectMessageVersion,
 } from './BranchSwitcher.js'
 import styles from './AssistantMessage.module.css'
-
-const TOP_UP_URL = 'https://platform.deepseek.com/top_up'
 
 export const AssistantMessage = memo(function AssistantMessage({
   sessionId,
@@ -45,6 +50,26 @@ export const AssistantMessage = memo(function AssistantMessage({
 }) {
   const t = useTranslate()
   const view = useReplyView(message, streaming)
+  const session = useChatStore((state) => state.sessionCache[sessionId])
+  const [usageOpen, setUsageOpen] = useState(false)
+  const [usageAt, setUsageAt] = useState(0)
+  const round = costOf(message.usage, usageAt || Date.now())
+  /** 截止至本轮：把当前分支上本条及之前的回答额度累加 */
+  const cumulative = () => {
+    if (!session) {
+      return round.total
+    }
+    let total = 0
+    for (const item of session.messages) {
+      if (item.role === 'assistant') {
+        total += costOf(item.usage, usageAt).total
+      }
+      if (item.id === message.id) {
+        break
+      }
+    }
+    return total
+  }
   const panelEntry = useSearchPanel((state) => state.entry)
   const notice = streaming ? null : describeReply(message)
   // 安全拒绝：已下发的思考与正文按协议丢弃，只显示模板答复。
@@ -111,14 +136,13 @@ export const AssistantMessage = memo(function AssistantMessage({
             {notice.action === 'topUp' ? (
               <>
                 {' '}
-                <a
+                <button
+                  type="button"
                   className={styles.noticeAction}
-                  href={TOP_UP_URL}
-                  target="_blank"
-                  rel="noreferrer"
+                  onClick={() => void openTopUp()}
                 >
                   {t('topUp')}
-                </a>
+                </button>
               </>
             ) : null}
           </span>
@@ -143,6 +167,17 @@ export const AssistantMessage = memo(function AssistantMessage({
           <BranchSwitcher versions={versions} disabled={busy} onSelect={onSelectVersion} />
           <div className={clsx(styles.actions, isLast && styles.alwaysShow)}>
             {copyText ? <CopyButton text={copyText} /> : null}
+            {message.usage ? (
+              <IconButton
+                icon={<IconChartOutline16 />}
+                tooltip={t('roundUsage')}
+                tooltipPlacement="bottom"
+                onClick={() => {
+                  setUsageAt(Date.now())
+                  setUsageOpen(true)
+                }}
+              />
+            ) : null}
             {responseText && !refused ? (
               <ReadAloudButton messageId={message.id} text={responseText} />
             ) : null}
@@ -173,6 +208,14 @@ export const AssistantMessage = memo(function AssistantMessage({
           ) : null}
         </div>
       )}
+      {usageOpen && message.usage ? (
+        <RoundUsageSheet
+          open
+          round={round}
+          cumulative={cumulative()}
+          onClose={() => setUsageOpen(false)}
+        />
+      ) : null}
     </div>
   )
 })

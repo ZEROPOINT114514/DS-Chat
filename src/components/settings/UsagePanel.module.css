@@ -138,14 +138,24 @@
 }
 
 .periodChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   box-sizing: border-box;
   height: 30px;
-  padding: 0 12px;
+  padding: 0 10px 0 12px;
+  border: none;
   border-radius: 15px;
   background-color: var(--dsw-alias-bg-skeleton);
+  font: inherit;
   font-size: 12px;
   line-height: 30px;
   color: var(--dsw-alias-label-secondary);
+  cursor: pointer;
+}
+
+.periodChip:hover {
+  background-color: var(--dsw-alias-interactive-bg-hover);
 }
 
 .updated {
@@ -296,4 +306,205 @@
     font-size: 26px;
     line-height: 34px;
   }
+}
+
+
+.balanceTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.topUp {
+  flex-shrink: 0;
+  height: 34px;
+  padding: 0 16px;
+  border: none;
+  border-radius: 17px;
+  background-color: var(--dsw-alias-button-contrast-fill);
+  color: var(--dsw-alias-label-primary-inverted);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.topUp:hover {
+  opacity: 0.88;
+}
+
+.chartWrap {
+  position: relative;
+}
+
+.tip {
+  position: absolute;
+  z-index: 3;
+  min-width: 132px;
+  max-width: 220px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  background-color: var(--dsw-alias-bg-layer-2);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+  transform: translate(-50%, calc(-100% - 10px));
+  pointer-events: none;
+}
+
+.tipLeft {
+  transform: translate(-88%, calc(-100% - 10px));
+}
+
+.tipDate {
+  margin-bottom: 6px;
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 600;
+  color: var(--dsw-alias-label-primary);
+}
+
+.tipRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.tipDot {
+  flex-shrink: 0;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+}
+
+.tipLabel {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.tipValue {
+  flex-shrink: 0;
+  color: var(--dsw-alias-label-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.selectedLine {
+  stroke: currentColor;
+  stroke-opacity: 0.35;
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+
+.selectedDot {
+  fill: var(--dsw-alias-bg-layer-2);
+  stroke: var(--dsw-alias-brand-primary);
+  stroke-width: 2;
+}
+
+.rangeMenu {
+  position: fixed;
+  /* 设置弹窗的遮罩是 1000，菜单必须更高才能点得到 */
+  z-index: 1200;
+  box-sizing: border-box;
+  max-height: 70vh;
+  padding: 6px;
+  overflow-y: auto;
+  border-radius: 14px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  background-color: var(--dsw-alias-bg-layer-2);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18);
+}
+
+.rangeItem {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  height: 38px;
+  padding: 0 10px;
+  border: none;
+  border-radius: 9px;
+  background: none;
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.rangeItem:hover {
+  background-color: var(--dsw-alias-interactive-bg-hover);
+}
+
+.rangeItemActive {
+  background-color: var(--dsw-alias-bg-skeleton);
+  font-weight: 500;
+}
+
+.rangeCheck {
+  color: var(--dsw-alias-brand-text);
+}
+
+.customField {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.customField input {
+  box-sizing: border-box;
+  height: 34px;
+  padding: 0 8px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  font-size: 13px;
+}
+
+.customMask {
+  position: fixed;
+  inset: 0;
+  z-index: 1300;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background-color: rgba(0, 0, 0, 0.45);
+}
+
+.customDialog {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  box-sizing: border-box;
+  width: min(320px, 100%);
+  padding: 18px;
+  border-radius: 18px;
+  background-color: var(--dsw-alias-bg-layer-2);
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.24);
+}
+
+.customTitle {
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 600;
+  color: var(--dsw-alias-label-primary);
+}
+
+.customActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 4px;
 }

@@ -99,6 +99,38 @@ const initialThemePreference = (): ThemePreference => {
 /** 未保存过时使用服务端默认音色 stella（海星） */
 const initialTtsVoice = (): TtsVoice => (read(KEYS.ttsVoice) === 'tide' ? 'tide' : 'stella')
 
+/**
+ * 平台 localStorage 里 userToken 可能存成 {"value":"...","__version":"0"}，
+ * 也可能是纯字符串，甚至被引号包住；统一取出真正的 token。
+ */
+export const normalizeUserToken = (raw: string | null): string | null => {
+  if (!raw) {
+    return null
+  }
+  let value = raw.trim()
+  if (!value) {
+    return null
+  }
+  if (value.startsWith('{')) {
+    try {
+      const parsed = JSON.parse(value) as { value?: unknown; userToken?: unknown; token?: unknown }
+      const inner = parsed.value ?? parsed.userToken ?? parsed.token
+      if (typeof inner === 'string') {
+        value = inner.trim()
+      }
+    } catch {
+      // 不是合法 JSON 时按原文处理，交给平台接口判断是否有效
+    }
+  }
+  if (
+    (value.startsWith('"') && value.endsWith('"')) ||
+    (value.startsWith("'") && value.endsWith("'"))
+  ) {
+    value = value.slice(1, -1).trim()
+  }
+  return value || null
+}
+
 /** 未保存过时用服务端默认的 high */
 const initialReasoningEffort = (): ReasoningEffort => {
   const saved = read(KEYS.reasoningEffort)
@@ -117,7 +149,7 @@ export const useSettings = create<Settings>(() => ({
   // 默认开启：没有保存过时按 true 处理
   autoCollapseThinking: read(KEYS.autoCollapseThinking) !== 'false',
   reasoningEffort: initialReasoningEffort(),
-  userToken: read(KEYS.userToken) || null,
+  userToken: normalizeUserToken(read(KEYS.userToken)),
 }))
 
 export const setLocale = (locale: Locale) => {
@@ -172,7 +204,7 @@ export const setReasoningEffort = (reasoningEffort: ReasoningEffort) => {
 }
 
 export const setUserToken = (userToken: string | null) => {
-  const value = userToken?.trim() ? userToken.trim() : null
+  const value = normalizeUserToken(userToken)
   write(KEYS.userToken, value)
   useSettings.setState({ userToken: value })
 }

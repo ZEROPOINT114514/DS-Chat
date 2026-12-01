@@ -59,6 +59,7 @@ export const UserTokenField = () => {
                 <li>{t('userTokenHowStep3')}</li>
                 <li>{t('userTokenHowStep4')}</li>
               </ol>
+              <p className={styles.helpText}>{t('userTokenJsonHint')}</p>
             </div>
           </div>
         ) : null}

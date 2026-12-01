@@ -269,12 +269,6 @@
   align-items: center;
 }
 
-.thinkMain {
-  border-top-right-radius: 0;
-  border-bottom-right-radius: 0;
-  padding-right: 8px;
-}
-
 .effortTrigger {
   display: inline-flex;
   flex-shrink: 0;
@@ -436,4 +430,11 @@
     background: var(--dsw-alias-bg-skeleton);
     cursor: default;
   }
+}
+
+/* 位置必须晚于 .toggle：同优先级下后写的 border-radius 才会生效 */
+.think .thinkMain {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+  padding-right: 8px;
 }

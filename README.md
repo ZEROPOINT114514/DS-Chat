@@ -5,10 +5,19 @@ DeepSeek 移动端客户端。界面按 DeepSeek 官方 Android App 重做，功
 
 ## 它是什么
 
-- **一个真的能用的 App**：安装包 `DS-Chat-1.4.0.apk`，Android 6.0+ 直接安装，不需要电脑、不需要浏览器。
+- **一个真的能用的 App**：安装包 `DS-Chat-1.5.0.apk`，Android 6.0+ 直接安装，不需要电脑、不需要浏览器。
 - **界面**：品牌蓝 `#4D6BFE`、鲸鱼标识、"我是 DeepSeek，很高兴见到你！"首页、气泡消息、输入卡片、
   深度思考 / 智能搜索胶囊按钮、顶栏 ☰ + 居中标题 + 新建对话，与官方 App 的移动端布局对齐。
 - **功能**：完整保留 chat-demo 的能力（见下），不是砍版。
+
+## 1.5.0 变更
+
+- **去充值**：充值余额右侧新增「去充值」。原生 `TopUpActivity` 用 WebView 打开 platform.deepseek.com/top_up，先把 UserToken 注入同源 localStorage 再刷新，并用脚本隐藏「在线充值 / 对公汇款」选项卡；插件异常时退化到系统浏览器。
+- **时间范围**：查询用量支持今天 / 昨天 / 近 7 天 / 近 30 天 / 本月 / 上月 / 自定义；自定义用独立弹窗选起止日期。用量页不渲染 API Key 选项。
+- **图表与明细**：按模型渲染 API 请求次数、Tokens，以及平台返回的其他计费维度（计费页数 / 字数 / 时长）；每个图表点击某一天显示明细（Tokens 拆成缓存命中 / 未命中 / 输出），再次点击或点空白处收起。
+- **每轮用量**：回答下方新增「用量」按钮。面板显示「截止至本轮消耗额度」（会话累计）与「本轮消耗额度」，徽标显示当前是高峰时段还是空闲时段；高峰时段为周一至周五 09:00–12:00、14:00–18:00（北京时间），单价为空闲时段的两倍（缓存命中 0.02、未命中 1、输出 4 元/百万 tokens）。不显示「按空闲时段价格估算」，金额按打开面板时的当前时间计算。
+- **UserToken 兼容 JSON**：输入框同时接受纯 token 与 `{"value":"…","__version":"0"}`，保存时自动取出其中的值。
+- **修复**：深度思考按钮左侧分段被 `.toggle` 的圆角覆盖，显示成独立圆形 + 箭头；调整选择器优先级后恢复为一个完整胶囊。
 
 ## 1.4.0 变更
 
@@ -73,7 +82,7 @@ DeepSeek 移动端客户端。界面按 DeepSeek 官方 Android App 重做，功
 ## 安装
 
 ```text
-adb install -r DS-Chat-1.4.0.apk
+adb install -r DS-Chat-1.5.0.apk
 ```
 
 或把 APK 传到手机点击安装（需允许"安装未知来源应用"）。
@@ -96,7 +105,7 @@ cd android
 $ANDROID_HOME/build-tools/34.0.0/zipalign -p 4 app-release-unsigned.apk aligned.apk
 $ANDROID_HOME/build-tools/34.0.0/apksigner sign \
   --ks android/keystore/release.jks \
-  --out DS-Chat-1.4.0.apk aligned.apk
+  --out DS-Chat-1.5.0.apk aligned.apk
 ```
 
 签名密钥自己生成、自己保管，**不在仓库里**：

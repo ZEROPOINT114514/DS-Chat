@@ -17,6 +17,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(ShareTargetPlugin.class);
         registerPlugin(FileOpenerPlugin.class);
         registerPlugin(UsageApiPlugin.class);
+        registerPlugin(TopUpPlugin.class);
         super.onCreate(savedInstanceState);
         // 冷启动时可能是「其他应用打开」带进来的文件
         SharedContent.capture(this, getIntent());

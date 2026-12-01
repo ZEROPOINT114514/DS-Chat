@@ -1,16 +1,20 @@
 import clsx from 'clsx'
-import { useEffect, useId, useState } from 'react'
-import { useTranslate } from '../../i18n/index.js'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { useTranslate, type TranslationKey } from '../../i18n/index.js'
+import { openTopUp } from '../../services/native/topUp.js'
 import { useSettings } from '../../services/settings.js'
 import {
+  buildRange,
   fetchUsageReport,
-  USAGE_DAYS,
   UsageError,
   type UsageDay,
+  type UsageRange,
+  type UsageRangeKind,
   type UsageReport,
 } from '../../services/usage.js'
-import { IconRefreshOutline16 } from '../base/icons.js'
 import { Button } from '../base/Button.js'
+import { IconChevronDownOutline14, IconRefreshOutline16 } from '../base/icons.js'
 import styles from './UsagePanel.module.css'
 
 const symbolOf = (currency: string) => (currency === 'USD' ? '$' : currency === 'EUR' ? '€' : '¥')
@@ -18,6 +22,15 @@ const symbolOf = (currency: string) => (currency === 'USD' ? '$' : currency === 
 const money = (value: number) => value.toFixed(2)
 
 const count = (value: number) => Math.round(value).toLocaleString('zh-CN')
+
+const METRIC_LABELS: Record<string, TranslationKey> = {
+  PAGE: 'usageMetricPage',
+  PAGE_COUNT: 'usageMetricPage',
+  CHAR: 'usageMetricChar',
+  CHAR_COUNT: 'usageMetricChar',
+  SECOND: 'usageMetricSecond',
+  DURATION: 'usageMetricSecond',
+}
 
 const tickText = (value: number) => {
   if (value >= 1_000_000) {
@@ -47,21 +60,25 @@ const WIDTH = 340
 const HEIGHT = 168
 const PAD = { left: 38, right: 8, top: 10, bottom: 142 }
 
-/** 30 天折线 / 柱状图：纯 SVG，不引第三方图表库 */
+type ChartSeries = { label: string; values: number[]; color: string }
+
+/** 折线 / 柱状图：点击某一天显示当天明细，再点同一位置收起 */
 const UsageChart = ({
   days,
   values,
   kind,
   color,
+  series,
 }: {
   days: UsageDay[]
   values: number[]
   kind: 'bar' | 'area'
   color: string
+  series: ChartSeries[]
 }) => {
-  // useId 带冒号，直接拼进 url(#…) 在部分 WebView 里取不到渐变，去掉冒号更稳
-  // useId 带冒号，直接拼进 url(#…) 在部分 WebView 里取不到渐变，去掉冒号更稳
-  const gradientId = useId().replace(/:/g, '').replace(/:/g, '')
+  const gradientId = useId().replace(/:/g, '')
+  const [selected, setSelected] = useState<number | null>(null)
+  const wrapRef = useRef<HTMLDivElement>(null)
   const max = niceMax(Math.max(0, ...values))
   const plotWidth = WIDTH - PAD.left - PAD.right
   const plotHeight = PAD.bottom - PAD.top
@@ -71,66 +88,128 @@ const UsageChart = ({
     x: PAD.left + step * (index + 0.5),
     y: yOf(value),
   }))
-  const line = points.map((point, index) => `${index === 0 ? 'M' : 'L'}${point.x.toFixed(1)} ${point.y.toFixed(1)}`).join(' ')
-  const area = `${line} L${(PAD.left + plotWidth).toFixed(1)} ${PAD.bottom} L${PAD.left} ${PAD.bottom} Z`
-  const labels = [0, Math.floor((days.length - 1) / 3), Math.floor(((days.length - 1) * 2) / 3), days.length - 1]
-  const barWidth = Math.max(2.5, step * 0.56)
+  const line = points
+    .map((point, index) => `${index === 0 ? 'M' : 'L'}${point.x.toFixed(1)} ${point.y.toFixed(1)}`)
+    .join(' ')
+  const area = `${line} L${(WIDTH - PAD.right).toFixed(1)} ${PAD.bottom} L${PAD.left} ${PAD.bottom} Z`
+  const labels = [
+    0,
+    Math.floor((days.length - 1) / 3),
+    Math.floor(((days.length - 1) * 2) / 3),
+    days.length - 1,
+  ]
+  const barWidth = Math.min(18, Math.max(2.5, step * 0.56))
+  // 只有一两天时画面积图会被拉成横跨整宽的三角形，改为窄柱
+  const drawBars = kind === 'bar' || values.length <= 3
+
+  useEffect(() => {
+    if (selected === null) {
+      return
+    }
+    const onPointerDown = (event: PointerEvent) => {
+      if (!wrapRef.current?.contains(event.target as Node)) {
+        setSelected(null)
+      }
+    }
+    document.addEventListener('pointerdown', onPointerDown, true)
+    return () => document.removeEventListener('pointerdown', onPointerDown, true)
+  }, [selected])
+
+  const active = selected !== null ? points[selected] : null
+  const flip = active ? active.x > WIDTH * 0.62 : false
 
   return (
-    <svg className={styles.chart} viewBox={`0 0 ${WIDTH} ${HEIGHT}`} role="img" aria-hidden="true">
-      <defs>
-        <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor={color} stopOpacity={0.55} />
-          <stop offset="100%" stopColor={color} stopOpacity={0.05} />
-        </linearGradient>
-      </defs>
-      {[0, 0.5, 1].map((ratio) => {
-        const y = PAD.bottom - plotHeight * ratio
-        return (
-          <g key={ratio}>
-            <line
-              x1={PAD.left}
-              x2={WIDTH - PAD.right}
-              y1={y}
-              y2={y}
-              className={styles.gridLine}
-            />
-            <text x={PAD.left - 6} y={y + 4} textAnchor="end" className={styles.axisText}>
-              {tickText(max * ratio)}
-            </text>
-          </g>
-        )
-      })}
-      {labels.map((index) => (
-        <text
-          key={index}
-          x={PAD.left + step * (index + 0.5)}
-          y={HEIGHT - 8}
-          textAnchor="middle"
-          className={styles.axisText}
-        >
-          {days[index]?.date.slice(5).replace('-', '/') ?? ''}
-        </text>
-      ))}
-      {kind === 'area' ? (
-        <>
-          <path d={area} fill={`url(#${gradientId})`} />
-          <path d={line} fill="none" stroke={color} strokeWidth={1.6} strokeLinejoin="round" />
-        </>
-      ) : (
-        points.map((point, index) => (
-          <rect
+    <div ref={wrapRef} className={styles.chartWrap}>
+      <svg
+        className={styles.chart}
+        viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
+        role="img"
+        aria-label={series.map((item) => item.label).join(', ')}
+        onClick={(event) => {
+          const rect = event.currentTarget.getBoundingClientRect()
+          const x = ((event.clientX - rect.left) / rect.width) * WIDTH
+          const index = Math.min(
+            Math.max(Math.floor((x - PAD.left) / step), 0),
+            values.length - 1
+          )
+          setSelected((current) => (current === index ? null : index))
+        }}
+      >
+        <defs>
+          <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor={color} stopOpacity={0.55} />
+            <stop offset="100%" stopColor={color} stopOpacity={0.05} />
+          </linearGradient>
+        </defs>
+        {[0, 0.5, 1].map((ratio) => {
+          const y = PAD.bottom - plotHeight * ratio
+          return (
+            <g key={ratio}>
+              <line x1={PAD.left} x2={WIDTH - PAD.right} y1={y} y2={y} className={styles.gridLine} />
+              <text x={PAD.left - 6} y={y + 4} textAnchor="end" className={styles.axisText}>
+                {tickText(max * ratio)}
+              </text>
+            </g>
+          )
+        })}
+        {labels.map((index) => (
+          <text
             key={index}
-            x={point.x - barWidth / 2}
-            y={point.y}
-            width={barWidth}
-            height={Math.max(PAD.bottom - point.y, values[index] > 0 ? 1.5 : 0)}
-            rx={1.5}
-            fill={color}
-          />
-        ))
-      )}
-    </svg>
+            x={PAD.left + step * (index + 0.5)}
+            y={HEIGHT - 8}
+            textAnchor="middle"
+            className={styles.axisText}
+          >
+            {days[index]?.date.slice(5).replace('-', '/') ?? ''}
+          </text>
+        ))}
+        {!drawBars ? (
+          <>
+            <path d={area} fill={`url(#${gradientId})`} />
+            <path d={line} fill="none" stroke={color} strokeWidth={1.6} strokeLinejoin="round" />
+          </>
+        ) : (
+          points.map((point, index) => (
+            <rect
+              key={index}
+              x={point.x - barWidth / 2}
+              y={point.y}
+              width={barWidth}
+              height={Math.max(PAD.bottom - point.y, values[index] > 0 ? 1.5 : 0)}
+              rx={1.5}
+              fill={color}
+            />
+          ))
+        )}
+        {active ? (
+          <>
+            <line
+              x1={active.x}
+              x2={active.x}
+              y1={PAD.top}
+              y2={PAD.bottom}
+              className={styles.selectedLine}
+            />
+            <circle cx={active.x} cy={active.y} r={3.2} className={styles.selectedDot} />
+          </>
+        ) : null}
+      </svg>
+      {active && selected !== null ? (
+        <div
+          className={clsx(styles.tip, flip && styles.tipLeft)}
+          style={{ left: `${(active.x / WIDTH) * 100}%`, top: `${(active.y / HEIGHT) * 100}%` }}
+        >
+          <div className={styles.tipDate}>{days[selected]?.date}</div>
+          {series.map((item) => (
+            <div key={item.label} className={styles.tipRow}>
+              <span className={styles.tipDot} style={{ backgroundColor: item.color }} />
+              <span className={styles.tipLabel}>{item.label}</span>
+              <span className={styles.tipValue}>{count(item.values[selected] ?? 0)}</span>
+            </div>
+          ))}
+        </div>
+      ) : null}
+    </div>
   )
 }
 
@@ -144,18 +223,200 @@ const Metric = ({ label, value, unit }: { label: string; value: string; unit?: s
   </div>
 )
 
+const RANGE_OPTIONS: { kind: UsageRangeKind; label: TranslationKey }[] = [
+  { kind: 'today', label: 'usageRangeToday' },
+  { kind: 'yesterday', label: 'usageRangeYesterday' },
+  { kind: '7d', label: 'usageRange7d' },
+  { kind: '30d', label: 'usageRange30d' },
+  { kind: 'month', label: 'usageRangeMonth' },
+  { kind: 'lastMonth', label: 'usageRangeLastMonth' },
+  { kind: 'custom', label: 'usageRangeCustom' },
+]
+
+const isoDate = (epoch: number) => new Date((epoch + 8 * 3600) * 1000).toISOString().slice(0, 10)
+
+const defaultCustom = () => {
+  const range = buildRange('7d')
+  return { start: isoDate(range.start), end: isoDate(range.end - 86_400) }
+}
+
+const RangeMenu = ({
+  anchor,
+  kind,
+  custom,
+  onApply,
+  onCustom,
+  onClose,
+}: {
+  anchor: HTMLElement | null
+  kind: UsageRangeKind
+  custom: { start: string; end: string }
+  onApply: (kind: UsageRangeKind, custom: { start: string; end: string }) => void
+  /** 自定义日期改用独立弹窗，避免下拉在窄屏上被裁切 */
+  onCustom: () => void
+  onClose: () => void
+}) => {
+  const t = useTranslate()
+  const ref = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target as Node
+      if (ref.current && !ref.current.contains(target) && !anchor?.contains(target)) {
+        onClose()
+      }
+    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        onClose()
+      }
+    }
+    document.addEventListener('pointerdown', onPointerDown, true)
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown, true)
+      document.removeEventListener('keydown', onKeyDown)
+    }
+  }, [anchor, onClose])
+
+  if (!anchor) {
+    return null
+  }
+  const rect = anchor.getBoundingClientRect()
+  const width = 236
+  const left = Math.max(8, Math.min(rect.left, window.innerWidth - width - 8))
+  // 下方空间不够时向上弹，并限制高度，避免「应用」按钮跑到屏幕外
+  const spaceBelow = window.innerHeight - rect.bottom - 16
+  const openUp = spaceBelow < 460 && rect.top > spaceBelow
+  const position = openUp
+    ? { left, bottom: window.innerHeight - rect.top + 6, width, maxHeight: Math.min(480, rect.top - 16) }
+    : { left, top: rect.bottom + 6, width, maxHeight: Math.min(480, spaceBelow) }
+
+  return createPortal(
+    <div
+      ref={ref}
+      role="menu"
+      aria-label={t('usagePeriod')}
+      className={styles.rangeMenu}
+      style={position}
+    >
+      {RANGE_OPTIONS.map((option) => (
+        <button
+          key={option.kind}
+          type="button"
+          role="menuitemradio"
+          aria-checked={kind === option.kind}
+          className={clsx(styles.rangeItem, kind === option.kind && styles.rangeItemActive)}
+          onClick={() => {
+            if (option.kind === 'custom') {
+              onCustom()
+              return
+            }
+            onApply(option.kind, custom)
+            onClose()
+          }}
+        >
+          {t(option.label)}
+          {kind === option.kind ? <span className={styles.rangeCheck}>✓</span> : null}
+        </button>
+      ))}
+    </div>,
+    document.body
+  )
+}
+
+const CustomRangeDialog = ({
+  initial,
+  onApply,
+  onClose,
+}: {
+  initial: { start: string; end: string }
+  onApply: (custom: { start: string; end: string }) => void
+  onClose: () => void
+}) => {
+  const t = useTranslate()
+  const [start, setStart] = useState(initial.start)
+  const [end, setEnd] = useState(initial.end)
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        onClose()
+      }
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [onClose])
+
+  return createPortal(
+    <div className={styles.customMask} onClick={onClose}>
+      <div
+        className={styles.customDialog}
+        role="dialog"
+        aria-modal="true"
+        aria-label={t('usageRangeCustom')}
+        onClick={(event) => event.stopPropagation()}
+      >
+        <div className={styles.customTitle}>{t('usageRangeCustom')}</div>
+        <label className={styles.customField}>
+          <span>{t('usageRangeStart')}</span>
+          <input type="date" value={start} max={end} onChange={(e) => setStart(e.target.value)} />
+        </label>
+        <label className={styles.customField}>
+          <span>{t('usageRangeEnd')}</span>
+          <input type="date" value={end} min={start} onChange={(e) => setEnd(e.target.value)} />
+        </label>
+        <div className={styles.customActions}>
+          <Button variant="outlined" size="s" onClick={onClose}>
+            {t('cancel')}
+          </Button>
+          <Button
+            variant="primary"
+            size="s"
+            disabled={!start || !end || end < start}
+            onClick={() => {
+              onApply({ start, end })
+              onClose()
+            }}
+          >
+            {t('usageRangeApply')}
+          </Button>
+        </div>
+      </div>
+    </div>,
+    document.body
+  )
+}
+
 type State =
   | { status: 'idle' }
   | { status: 'loading' }
   | { status: 'error'; kind: 'expired' | 'network' | 'invalid' }
   | { status: 'ready'; report: UsageReport }
 
+const RANGE_LABEL_KEY: Record<UsageRangeKind, TranslationKey> = {
+  today: 'usageRangeToday',
+  yesterday: 'usageRangeYesterday',
+  '7d': 'usageRange7d',
+  '30d': 'usageRange30d',
+  month: 'usageRangeMonth',
+  lastMonth: 'usageRangeLastMonth',
+  custom: 'usageRangeCustom',
+}
+
 /** 设置 → 查询用量：有 UserToken 时自动读取 platform.deepseek.com 的真实用量 */
 export const UsagePanel = ({ onGoToToken }: { onGoToToken?: () => void }) => {
   const t = useTranslate()
   const userToken = useSettings((state) => state.userToken)
+  const [rangeKind, setRangeKind] = useState<UsageRangeKind>('30d')
+  const [custom, setCustom] = useState(defaultCustom)
   const [nonce, setNonce] = useState(0)
   const [state, setState] = useState<State>({ status: 'idle' })
+  const [rangeAnchor, setRangeAnchor] = useState<HTMLButtonElement | null>(null)
+  const [rangeOpen, setRangeOpen] = useState(false)
+  const [customOpen, setCustomOpen] = useState(false)
+  const range = useMemo(() => buildRange(rangeKind, custom), [rangeKind, custom])
+  const rangeKey = `${range.start}-${range.end}`
 
   useEffect(() => {
     if (!userToken) {
@@ -164,7 +425,8 @@ export const UsagePanel = ({ onGoToToken }: { onGoToToken?: () => void }) => {
     }
     let cancelled = false
     setState({ status: 'loading' })
-    fetchUsageReport(userToken)
+    const activeRange: UsageRange = buildRange(rangeKind, custom)
+    fetchUsageReport(userToken, activeRange)
       .then((report) => {
         if (!cancelled) {
           setState({ status: 'ready', report })
@@ -181,7 +443,9 @@ export const UsagePanel = ({ onGoToToken }: { onGoToToken?: () => void }) => {
     return () => {
       cancelled = true
     }
-  }, [userToken, nonce])
+    // rangeKey 覆盖起止时间，避免同一个对象每次渲染都触发重新拉取
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userToken, nonce, rangeKey])
 
   const errorText = (kind: 'expired' | 'network' | 'invalid') => {
     if (kind === 'expired') {
@@ -191,6 +455,10 @@ export const UsagePanel = ({ onGoToToken }: { onGoToToken?: () => void }) => {
       return t('usageNetworkFailed')
     }
     return t('usageInvalid')
+  }
+  const metricLabel = (key: string) => {
+    const label = METRIC_LABELS[key]
+    return label ? t(label) : key
   }
 
   return (
@@ -242,7 +510,12 @@ export const UsagePanel = ({ onGoToToken }: { onGoToToken?: () => void }) => {
       ) : (
         <>
           <div className={styles.balanceCard}>
-            <div className={styles.balanceLabel}>{t('usageBalance')}</div>
+            <div className={styles.balanceTop}>
+              <div className={styles.balanceLabel}>{t('usageBalance')}</div>
+              <button type="button" className={styles.topUp} onClick={() => void openTopUp()}>
+                {t('usageTopUp')}
+              </button>
+            </div>
             <div className={styles.balanceValue}>
               {symbolOf(state.report.currency)}
               {money(state.report.balance)}
@@ -257,9 +530,17 @@ export const UsagePanel = ({ onGoToToken }: { onGoToToken?: () => void }) => {
           </div>
 
           <div className={styles.toolbar}>
-            <span className={styles.periodChip}>
-              {t('usagePeriod')} · {t('usagePeriod30')}
-            </span>
+            <button
+              ref={setRangeAnchor}
+              type="button"
+              className={styles.periodChip}
+              aria-haspopup="menu"
+              aria-expanded={rangeOpen}
+              onClick={() => setRangeOpen((open) => !open)}
+            >
+              {t('usagePeriod')} · {t(RANGE_LABEL_KEY[rangeKind])}
+              <IconChevronDownOutline14 />
+            </button>
             <span className={styles.updated}>
               {new Date(state.report.fetchedAt).toLocaleTimeString('zh-CN', {
                 hour: '2-digit',
@@ -297,6 +578,13 @@ export const UsagePanel = ({ onGoToToken }: { onGoToToken?: () => void }) => {
               values={state.report.days.map((day) => day.cost)}
               kind="bar"
               color="#f97316"
+              series={[
+                {
+                  label: t('usageCost'),
+                  values: state.report.days.map((day) => day.cost),
+                  color: '#f97316',
+                },
+              ]}
             />
           </div>
 
@@ -319,27 +607,101 @@ export const UsagePanel = ({ onGoToToken }: { onGoToToken?: () => void }) => {
                       values={model.days.map((day) => day.requests)}
                       kind="area"
                       color="#3b82f6"
+                      series={[
+                        {
+                          label: t('usageRequests'),
+                          values: model.days.map((day) => day.requests),
+                          color: '#3b82f6',
+                        },
+                      ]}
                     />
                   </div>
-                  <div className={styles.card}>
-                    <div className={styles.cardHead}>
-                      <span className={styles.cardTitle}>{t('usageTokens')}</span>
-                      <span className={styles.cardValue}>{count(model.tokens)}</span>
+                  {model.tokens > 0 ? (
+                    <div className={styles.card}>
+                      <div className={styles.cardHead}>
+                        <span className={styles.cardTitle}>{t('usageTokens')}</span>
+                        <span className={styles.cardValue}>{count(model.tokens)}</span>
+                      </div>
+                      <UsageChart
+                        days={model.days}
+                        values={model.days.map((day) => day.tokens)}
+                        kind="bar"
+                        color="#93c5fd"
+                        series={[
+                          {
+                            label: t('usageInputHit'),
+                            values: model.days.map((day) => day.cacheHit),
+                            color: '#93c5fd',
+                          },
+                          {
+                            label: t('usageInputMiss'),
+                            values: model.days.map((day) => day.cacheMiss),
+                            color: '#3b82f6',
+                          },
+                          {
+                            label: t('usageOutput'),
+                            values: model.days.map((day) => day.output),
+                            color: '#1d4ed8',
+                          },
+                        ]}
+                      />
                     </div>
-                    <UsageChart
-                      days={model.days}
-                      values={model.days.map((day) => day.tokens)}
-                      kind="bar"
-                      color="#93c5fd"
-                    />
-                  </div>
+                  ) : null}
+                  {model.metrics.map((metric) => (
+                    <div key={metric.key} className={styles.card}>
+                      <div className={styles.cardHead}>
+                        <span className={styles.cardTitle}>{metricLabel(metric.key)}</span>
+                        <span className={styles.cardValue}>{count(metric.total)}</span>
+                      </div>
+                      <UsageChart
+                        days={model.days}
+                        values={metric.days}
+                        kind="area"
+                        color="#60a5fa"
+                        series={[
+                          {
+                            label: metricLabel(metric.key),
+                            values: metric.days,
+                            color: '#60a5fa',
+                          },
+                        ]}
+                      />
+                    </div>
+                  ))}
                 </div>
               </section>
             ))
           )}
+          <div className={styles.footnote}>{t('usageFootnote', { days: range.days })}</div>
         </>
       )}
-      <div className={styles.footnote}>{t('usageFootnote', { days: USAGE_DAYS })}</div>
+
+      {rangeOpen ? (
+        <RangeMenu
+          anchor={rangeAnchor}
+          kind={rangeKind}
+          custom={custom}
+          onApply={(nextKind, nextCustom) => {
+            setRangeKind(nextKind)
+            setCustom(nextCustom)
+          }}
+          onCustom={() => {
+            setRangeOpen(false)
+            setCustomOpen(true)
+          }}
+          onClose={() => setRangeOpen(false)}
+        />
+      ) : null}
+      {customOpen ? (
+        <CustomRangeDialog
+          initial={custom}
+          onApply={(nextCustom) => {
+            setCustom(nextCustom)
+            setRangeKind('custom')
+          }}
+          onClose={() => setCustomOpen(false)}
+        />
+      ) : null}
     </div>
   )
 }
