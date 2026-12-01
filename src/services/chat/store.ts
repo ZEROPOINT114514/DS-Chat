@@ -1070,6 +1070,10 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
             system: SYSTEM_PROMPT,
             messages,
             thinking: { type: initial.thinking ? 'enabled' : 'disabled' },
+            // 思考强度只在开启深度思考时发送，额度与账户扣费都按实际 effort 计算
+            ...(initial.thinking
+              ? { output_config: { effort: useSettings.getState().reasoningEffort } }
+              : {}),
             safety_check: SAFETY_CHECK,
             tools: serverTools(initial.search ?? false),
             ...(titleRequests.has(controller) ? { title: { enabled: true } } : {}),

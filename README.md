@@ -5,10 +5,17 @@ DeepSeek 移动端客户端。界面按 DeepSeek 官方 Android App 重做，功
 
 ## 它是什么
 
-- **一个真的能用的 App**：安装包 `DS-Chat-1.3.2.apk`，Android 6.0+ 直接安装，不需要电脑、不需要浏览器。
+- **一个真的能用的 App**：安装包 `DS-Chat-1.4.0.apk`，Android 6.0+ 直接安装，不需要电脑、不需要浏览器。
 - **界面**：品牌蓝 `#4D6BFE`、鲸鱼标识、"我是 DeepSeek，很高兴见到你！"首页、气泡消息、输入卡片、
   深度思考 / 智能搜索胶囊按钮、顶栏 ☰ + 居中标题 + 新建对话，与官方 App 的移动端布局对齐。
 - **功能**：完整保留 chat-demo 的能力（见下），不是砍版。
+
+## 1.4.0 变更
+
+- **推理等级**：深度思考按钮拆成「主按钮 + 右侧箭头」。点主体开关思考，点箭头选 `Low` / `High` / `Max`；请求体带 `thinking: {type}` 与 `output_config: {effort}`（Anthropic 格式），关闭思考时不发 effort，默认 `High`。选等级会自动打开深度思考。
+- **UserToken**：设置 → 数据管理新增 UserToken，样式与 API Key 一致（保存后掩码、可编辑）；说明文字右侧的问号展开「为什么需要 UserToken」与「如何获取 UserToken」。
+- **查询用量**：设置新增「查询用量」页。有 UserToken 时自动读取 platform.deepseek.com 的 `get_user_summary`、`usage/by_api_key/amount`、`usage/by_api_key/cost`，渲染充值/赠送余额、消费金额、请求次数、Tokens、按天消费柱状图，以及每个模型的请求数（面积图）与 Token（柱状图）。日期统一按 GMT+8，统计最近 30 天。
+- **原生 UsageApi 插件**：平台接口没有 CORS，且有 WAF 头校验，改由原生 `HttpURLConnection` 带 `Authorization` / `User-Agent` / `Referer` / `Origin` 请求，只允许 `/api/v0/` 只读路径。
 
 ## 1.3.2 变更
 
@@ -66,7 +73,7 @@ DeepSeek 移动端客户端。界面按 DeepSeek 官方 Android App 重做，功
 ## 安装
 
 ```text
-adb install -r DS-Chat-1.3.2.apk
+adb install -r DS-Chat-1.4.0.apk
 ```
 
 或把 APK 传到手机点击安装（需允许"安装未知来源应用"）。
@@ -89,7 +96,7 @@ cd android
 $ANDROID_HOME/build-tools/34.0.0/zipalign -p 4 app-release-unsigned.apk aligned.apk
 $ANDROID_HOME/build-tools/34.0.0/apksigner sign \
   --ks android/keystore/release.jks \
-  --out DS-Chat-1.3.2.apk aligned.apk
+  --out DS-Chat-1.4.0.apk aligned.apk
 ```
 
 签名密钥自己生成、自己保管，**不在仓库里**：

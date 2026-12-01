@@ -569,3 +569,80 @@
   border-radius: inherit;
   background: var(--dsw-alias-brand-primary);
 }
+
+/* UserToken：说明文字右侧的问号与展开的帮助面板 */
+.descRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.descRow .description {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.helpButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: none;
+  color: var(--dsw-alias-label-tertiary);
+  cursor: pointer;
+}
+
+.helpButton:hover {
+  color: var(--dsw-alias-label-primary);
+}
+
+.helpButtonActive {
+  color: var(--dsw-alias-brand-text);
+  background-color: var(--dsw-alias-button-ghost-active-fill);
+}
+
+.helpPanel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  background-color: var(--dsw-specific-input-major);
+}
+
+.helpSection {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.helpTitle {
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 600;
+  color: var(--dsw-alias-label-primary);
+}
+
+.helpText {
+  margin: 0;
+  font-size: 12px;
+  line-height: 19px;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.helpSteps {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding-left: 18px;
+  font-size: 12px;
+  line-height: 19px;
+  color: var(--dsw-alias-label-secondary);
+}

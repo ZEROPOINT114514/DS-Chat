@@ -1,13 +1,20 @@
 import clsx from 'clsx'
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import {
+  IconChevronDownOutline14,
   IconGlobeLanguageOutline14,
   IconPaperclipOutline16,
   IconSendOutline16,
   IconStopFill16,
   IconThinkOutline14,
 } from '../base/icons.js'
-import { setSearch, setThinking, useSettings } from '../../services/settings.js'
+import {
+  setReasoningEffort,
+  setSearch,
+  setThinking,
+  useSettings,
+  type ReasoningEffort,
+} from '../../services/settings.js'
 import { useIsMobile } from '../../app/viewport.js'
 import { sendMessage, stopReply, useChatStore } from '../../services/chat/store.js'
 import {
@@ -34,6 +41,7 @@ import { capturePhoto, supportsNativeCamera } from '../../services/native/camera
 import { useVoiceInput } from './useVoiceInput.js'
 import { VoiceButton } from './VoiceButton.js'
 import { Spectrum } from './Spectrum.js'
+import { ReasoningMenu } from './ReasoningMenu.js'
 import { useTranslate } from '../../i18n/index.js'
 import styles from './ChatInput.module.css'
 
@@ -56,6 +64,9 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
   const importingHistory = useChatStore((state) => state.importingHistory)
   const isMobile = useIsMobile()
   const search = useSettings((state) => state.search)
+  const reasoningEffort = useSettings((state) => state.reasoningEffort)
+  const [effortOpen, setEffortOpen] = useState(false)
+  const [effortAnchor, setEffortAnchor] = useState<HTMLButtonElement | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const togglesRef = useRef<HTMLDivElement>(null)
@@ -231,18 +242,33 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
       <div className={styles.functionRow}>
         {/* 深度思考 / 智能搜索开关，tooltip 在按钮上方 */}
         <div ref={togglesRef} className={styles.toggles}>
-          <Tooltip content={t('deactivatedThinkTooltip')}>
-            <button
-              type="button"
-              className={clsx(styles.toggle, thinking && styles.selected)}
-              aria-label={t('thinkingSwitch')}
-              aria-pressed={thinking}
-              onClick={() => setThinking(!thinking)}
-            >
-              <IconThinkOutline14 />
-              <span className={styles.toggleLabel}>{t('thinkingSwitch')}</span>
-            </button>
-          </Tooltip>
+          <div className={styles.think}>
+            <Tooltip content={t('deactivatedThinkTooltip')}>
+              <button
+                type="button"
+                className={clsx(styles.toggle, styles.thinkMain, thinking && styles.selected)}
+                aria-label={t('thinkingSwitch')}
+                aria-pressed={thinking}
+                onClick={() => setThinking(!thinking)}
+              >
+                <IconThinkOutline14 />
+                <span className={styles.toggleLabel}>{t('thinkingSwitch')}</span>
+              </button>
+            </Tooltip>
+            <Tooltip content={t('reasoningEffort')}>
+              <button
+                ref={setEffortAnchor}
+                type="button"
+                className={clsx(styles.effortTrigger, thinking && styles.selected)}
+                aria-label={t('reasoningEffort')}
+                aria-haspopup="menu"
+                aria-expanded={effortOpen}
+                onClick={() => setEffortOpen((open) => !open)}
+              >
+                <IconChevronDownOutline14 />
+              </button>
+            </Tooltip>
+          </div>
           <Tooltip content={t('deactivatedSearchTooltip')}>
             <button
               type="button"
@@ -320,6 +346,20 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
         </div>
       </div>
       {dragging ? <DragMask /> : null}
+      {effortOpen ? (
+        <ReasoningMenu
+          anchor={effortAnchor}
+          value={reasoningEffort}
+          onSelect={(level: ReasoningEffort) => {
+            setReasoningEffort(level)
+            // 选等级视为要更强/更弱的思考：顺手打开深度思考，避免选了没生效
+            if (!thinking) {
+              setThinking(true)
+            }
+          }}
+          onClose={() => setEffortOpen(false)}
+        />
+      ) : null}
       <AttachmentSheet
         open={sheetOpen}
         onClose={() => setSheetOpen(false)}

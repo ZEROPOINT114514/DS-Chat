@@ -262,6 +262,105 @@
   display: none;
 }
 
+/* 深度思考：主按钮负责开关，右侧箭头只负责选推理等级 */
+.think {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+}
+
+.thinkMain {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+  padding-right: 8px;
+}
+
+.effortTrigger {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-left: none;
+  border-radius: 0 18px 18px 0;
+  background-color: transparent;
+  color: var(--dsw-alias-label-primary);
+  cursor: pointer;
+  transition-property: border, background;
+  transition-duration: 0.2s;
+
+  &:hover {
+    background-color: var(--dsw-alias-interactive-bg-hover);
+  }
+
+  &.selected {
+    background-color: var(--dsw-alias-button-ghost-active-fill);
+    color: var(--dsw-alias-brand-text);
+    border-color: var(--dsw-alias-button-ghost-active-border);
+  }
+}
+
+/* 等级菜单挂在 body 上，位置由按钮 rect 计算 */
+.effortMenu {
+  position: fixed;
+  z-index: 90;
+  box-sizing: border-box;
+  padding: 6px;
+  border-radius: 16px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  background-color: var(--dsw-specific-input-major);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18);
+}
+
+.effortTitle {
+  padding: 6px 10px 4px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.effortItem {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 10px;
+  border: none;
+  border-radius: 10px;
+  background: none;
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  font-size: 14px;
+  line-height: 20px;
+  text-align: left;
+  cursor: pointer;
+
+  &:hover {
+    background-color: var(--dsw-alias-interactive-bg-hover);
+  }
+}
+
+.effortItemActive {
+  color: var(--dsw-alias-brand-text);
+}
+
+.effortItemText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.effortHint {
+  font-size: 11px;
+  line-height: 15px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
 .toggle {
   display: inline-flex;
   flex-shrink: 0;

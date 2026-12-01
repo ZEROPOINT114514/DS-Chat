@@ -1,11 +1,14 @@
 import { create } from 'zustand'
 import type { TtsVoice } from './api/speech.js'
+import type { ReasoningEffort } from './api/types.js'
 import { normalizeLocation, type UserLocation } from './location.js'
 
 export type Locale = 'zh-CN' | 'en-US'
 
 /** 主题偏好；默认跟随系统 */
 export type ThemePreference = 'light' | 'dark' | 'system'
+
+export type { ReasoningEffort }
 
 /** 本机设置，存 localStorage：API Key、语言、主题、位置、朗读音色、深度思考与智能搜索开关、侧边栏收起状态 */
 type Settings = {
@@ -19,6 +22,10 @@ type Settings = {
   siderCollapsed: boolean
   /** 思考结束后自动折叠思考内容 */
   autoCollapseThinking: boolean
+  /** 推理等级，仅深度思考开启时随请求发送 */
+  reasoningEffort: ReasoningEffort
+  /** DeepSeek 平台登录态，用于读取真实用量；与 API Key 是两套凭据 */
+  userToken: string | null
 }
 
 const KEYS = {
@@ -31,6 +38,8 @@ const KEYS = {
   search: 'chat-demo:search',
   siderCollapsed: 'chat-demo:sider-collapsed',
   autoCollapseThinking: 'chat-demo:auto-collapse-thinking',
+  reasoningEffort: 'chat-demo:reasoning-effort',
+  userToken: 'chat-demo:user-token',
 } as const
 
 const read = (key: string) => {
@@ -90,6 +99,12 @@ const initialThemePreference = (): ThemePreference => {
 /** 未保存过时使用服务端默认音色 stella（海星） */
 const initialTtsVoice = (): TtsVoice => (read(KEYS.ttsVoice) === 'tide' ? 'tide' : 'stella')
 
+/** 未保存过时用服务端默认的 high */
+const initialReasoningEffort = (): ReasoningEffort => {
+  const saved = read(KEYS.reasoningEffort)
+  return saved === 'low' || saved === 'max' ? saved : 'high'
+}
+
 export const useSettings = create<Settings>(() => ({
   apiKey: read(KEYS.apiKey),
   locale: initialLocale(),
@@ -101,6 +116,8 @@ export const useSettings = create<Settings>(() => ({
   siderCollapsed: read(KEYS.siderCollapsed) === 'true',
   // 默认开启：没有保存过时按 true 处理
   autoCollapseThinking: read(KEYS.autoCollapseThinking) !== 'false',
+  reasoningEffort: initialReasoningEffort(),
+  userToken: read(KEYS.userToken) || null,
 }))
 
 export const setLocale = (locale: Locale) => {
@@ -147,4 +164,15 @@ export const setSiderCollapsed = (siderCollapsed: boolean) => {
 export const setAutoCollapseThinking = (autoCollapseThinking: boolean) => {
   write(KEYS.autoCollapseThinking, String(autoCollapseThinking))
   useSettings.setState({ autoCollapseThinking })
+}
+
+export const setReasoningEffort = (reasoningEffort: ReasoningEffort) => {
+  write(KEYS.reasoningEffort, reasoningEffort)
+  useSettings.setState({ reasoningEffort })
+}
+
+export const setUserToken = (userToken: string | null) => {
+  const value = userToken?.trim() ? userToken.trim() : null
+  write(KEYS.userToken, value)
+  useSettings.setState({ userToken: value })
 }

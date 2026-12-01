@@ -646,3 +646,29 @@ export const IconLoadingOutline16 = () => {
     </svg>
   )
 }
+
+/** 设置项旁的问号：展开说明 */
+export const IconHelpOutline16 = () => (
+  <svg width={16} height={16} viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <circle cx="8" cy="8" r="6.3" stroke="currentColor" strokeWidth={1.4} />
+    <path
+      d="M6.35 6.2a1.7 1.7 0 1 1 2.2 1.63c-.35.13-.55.44-.55.8v.22"
+      stroke="currentColor"
+      strokeWidth={1.4}
+      strokeLinecap="round"
+    />
+    <circle cx="8" cy="11.15" r="0.9" fill="currentColor" />
+  </svg>
+)
+
+/** 设置分组：用量统计 */
+export const IconChartOutline16 = () => (
+  <svg width={16} height={16} viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <path
+      d="M2.2 13.4h11.6M4.3 13.2V8.4M8 13.2V3.6M11.7 13.2V6.1"
+      stroke="currentColor"
+      strokeWidth={1.4}
+      strokeLinecap="round"
+    />
+  </svg>
+)
