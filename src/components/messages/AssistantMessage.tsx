@@ -9,6 +9,7 @@ import {
 import { describeReply } from '../../services/chat/describe.js'
 import { canContinueReply } from '../../services/chat/reply.js'
 import { continueReply, regenerateReply, useChatStore } from '../../services/chat/store.js'
+import { getVisibleMessages } from '../../services/chat/branches.js'
 import { costOf } from '../../services/cost.js'
 import { openTopUp } from '../../services/native/topUp.js'
 import { stopReadAloud } from '../../services/speech/readAloud.js'
@@ -60,7 +61,8 @@ export const AssistantMessage = memo(function AssistantMessage({
       return round.total
     }
     let total = 0
-    for (const item of session.messages) {
+    // 只累加当前可见分支，重生成产生的兄弟版本不计入
+    for (const item of getVisibleMessages(session)) {
       if (item.role === 'assistant') {
         total += costOf(item.usage, usageAt).total
       }
