@@ -69,6 +69,44 @@ export const formatYuan = (value: number) => {
   return decimals >= 2 ? fixed : value.toFixed(2)
 }
 
+/** DeepSeek 上下文窗口上限（tokens） */
+export const CONTEXT_WINDOW = 1_000_000
+
+export type ContextUsage = {
+  /** 已占用 tokens，超过窗口时截断到上限 */
+  tokens: number
+  /** 占窗口比例，0~1 */
+  ratio: number
+  /** 百分比文本：<10% 保留一位小数（去掉 .0），其余取整 */
+  percent: string
+}
+
+/** 百分比文本：0 显示 0，小于 10% 保留一位小数，其余取整 */
+const formatPercent = (value: number) => {
+  if (!Number.isFinite(value) || value <= 0) {
+    return '0'
+  }
+  if (value < 10) {
+    return value.toFixed(1).replace(/\.0$/, '')
+  }
+  return String(Math.round(value))
+}
+
+/**
+ * 本轮结束后上下文占用量：本轮 prompt 三段（未命中缓存、创建缓存、命中缓存）
+ * 加上本轮输出，都计入下一轮请求的上下文。
+ */
+export const contextUsageOf = (usage: MessageUsage | undefined): ContextUsage => {
+  const used =
+    (usage?.input_tokens ?? 0) +
+    (usage?.cache_creation_input_tokens ?? 0) +
+    (usage?.cache_read_input_tokens ?? 0) +
+    (usage?.output_tokens ?? 0)
+  const tokens = Math.min(Math.max(used, 0), CONTEXT_WINDOW)
+  const ratio = tokens / CONTEXT_WINDOW
+  return { tokens, ratio, percent: formatPercent(ratio * 100) }
+}
+
 /** 单价展示：1 元不要写成 1.00，0.02 保留两位 */
 export const formatUnitPrice = (value: number) => {
   const fixed = value.toFixed(4).replace(/0+$/, '').replace(/\.$/, '')

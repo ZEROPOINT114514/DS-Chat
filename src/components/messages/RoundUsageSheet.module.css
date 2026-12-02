@@ -76,10 +76,20 @@
   padding: 2px 6px;
   border-radius: 6px;
   background-color: var(--dsw-alias-bg-skeleton);
-  color: var(--dsw-alias-label-secondary);
+  color: var(--dsw-alias-label-tertiary);
   font-size: 11px;
   line-height: 16px;
   font-weight: 400;
+}
+
+/* 高峰时段：鲸鱼蓝文字 + 淡蓝背景 */
+.badgePeak {
+  background-color: var(--dsw-static-blue-50);
+  color: var(--dsw-alias-brand-text);
+}
+
+[data-ds-dark-theme] .badgePeak {
+  background-color: rgba(57, 100, 254, 0.18);
 }
 
 .headerValue {
@@ -115,6 +125,14 @@
   font-weight: 600;
   color: var(--dsw-alias-label-primary);
   font-variant-numeric: tabular-nums;
+}
+
+/* 「本轮消耗额度」标签 + 时段徽标 */
+.roundLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
 }
 
 .table {
@@ -178,17 +196,38 @@
   }
 }
 
-@media not all and (min-width: 480px) {
-  .headerLabel {
-    font-size: 12px;
-  }
+/* 上下文占用：环形进度 + 百分比文案 */
+.contextRow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--dsw-alias-border-l2);
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 11px;
+  line-height: 16px;
+}
 
-  .headerValue {
-    font-size: 19px;
-  }
+.contextText {
+  font-variant-numeric: tabular-nums;
+}
 
-  .badge {
-    padding: 2px 5px;
-    font-size: 10px;
-  }
+.contextRing {
+  display: block;
+  flex-shrink: 0;
+}
+
+.ringTrack {
+  stroke: var(--dsw-alias-border-l2);
+  stroke-width: 1.6;
+}
+
+.ringValue {
+  stroke: var(--dsw-alias-brand-primary);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  transition: stroke-dashoffset var(--ds-transition-duration, 0.2s)
+    var(--ds-ease-in-out, ease);
 }

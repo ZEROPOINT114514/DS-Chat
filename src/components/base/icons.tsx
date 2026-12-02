@@ -672,3 +672,16 @@ export const IconChartOutline16 = () => (
     />
   </svg>
 )
+
+/** 位置信息：定位当前省市（十字准星） */
+export const IconLocationOutline16 = () => (
+  <svg width={16} height={16} viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <circle cx="8" cy="8" r="3.1" stroke="currentColor" strokeWidth={1.4} />
+    <path
+      d="M8 1.6v2.2M8 12.2v2.2M1.6 8h2.2M12.2 8h2.2"
+      stroke="currentColor"
+      strokeWidth={1.4}
+      strokeLinecap="round"
+    />
+  </svg>
+)

@@ -21,6 +21,9 @@ const symbolOf = (currency: string) => (currency === 'USD' ? '$' : currency === 
 
 const money = (value: number) => value.toFixed(2)
 
+/** 消费金额图表的刻度与明细：带币种符号、固定两位小数，能表达 0.5 元级别的值 */
+const moneyValue = (value: number) => `¥${money(value)}`
+
 const count = (value: number) => Math.round(value).toLocaleString('zh-CN')
 
 const METRIC_LABELS: Record<string, TranslationKey> = {
@@ -32,12 +35,16 @@ const METRIC_LABELS: Record<string, TranslationKey> = {
   DURATION: 'usageMetricSecond',
 }
 
-const tickText = (value: number) => {
+const tickText = (value: number, format: ChartFormat = 'count') => {
   if (value >= 1_000_000) {
     return `${Math.round(value / 100_000) / 10}M`
   }
   if (value >= 1000) {
     return `${Math.round(value / 100) / 10}K`
+  }
+  if (format === 'money') {
+    // 金额刻度最多两位小数，0.5 元这类值不会被整数化
+    return String(Math.round(value * 100) / 100)
   }
   if (value > 0 && value < 10) {
     return String(Math.round(value * 10) / 10)
@@ -60,7 +67,14 @@ const WIDTH = 340
 const HEIGHT = 168
 const PAD = { left: 38, right: 8, top: 10, bottom: 142 }
 
-type ChartSeries = { label: string; values: number[]; color: string }
+/** 图表数值格式：金额精确到分，请求次数与 Tokens 取整 */
+type ChartFormat = 'money' | 'count'
+
+type ChartSeries = { label: string; values: number[]; color: string; format?: ChartFormat }
+
+/** 明细里的数值：金额 ¥0.93，其他按整数 */
+const formatValue = (value: number, format?: ChartFormat) =>
+  format === 'money' ? moneyValue(value) : count(value)
 
 /** 折线 / 柱状图：点击某一天显示当天明细，再点同一位置收起 */
 const UsageChart = ({
@@ -147,7 +161,7 @@ const UsageChart = ({
             <g key={ratio}>
               <line x1={PAD.left} x2={WIDTH - PAD.right} y1={y} y2={y} className={styles.gridLine} />
               <text x={PAD.left - 6} y={y + 4} textAnchor="end" className={styles.axisText}>
-                {tickText(max * ratio)}
+                {tickText(max * ratio, series[0]?.format)}
               </text>
             </g>
           )
@@ -204,7 +218,9 @@ const UsageChart = ({
             <div key={item.label} className={styles.tipRow}>
               <span className={styles.tipDot} style={{ backgroundColor: item.color }} />
               <span className={styles.tipLabel}>{item.label}</span>
-              <span className={styles.tipValue}>{count(item.values[selected] ?? 0)}</span>
+              <span className={styles.tipValue}>
+                {formatValue(item.values[selected] ?? 0, item.format)}
+              </span>
             </div>
           ))}
         </div>
@@ -583,6 +599,7 @@ export const UsagePanel = ({ onGoToToken }: { onGoToToken?: () => void }) => {
                   label: t('usageCost'),
                   values: state.report.days.map((day) => day.cost),
                   color: '#f97316',
+                  format: 'money',
                 },
               ]}
             />

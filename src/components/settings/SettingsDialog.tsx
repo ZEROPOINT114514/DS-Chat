@@ -8,6 +8,7 @@ import {
   IconFollowsystemOutline16,
   IconLightOutline16,
   IconLoadingOutline16,
+  IconLocationOutline16,
   IconSettingsOutline16,
   IconUploadOutline14,
 } from '../base/icons.js'
@@ -19,7 +20,7 @@ import {
 } from '../../services/chat/backup.js'
 import { useIsMobile } from '../../app/viewport.js'
 import { useChatStore } from '../../services/chat/store.js'
-import { regionCodes, getRegionName, provinces } from '../../services/location.js'
+import { regionCodes, getRegionName, matchLocationName, provinces } from '../../services/location.js'
 import {
   isChineseBrowser,
   setAutoCollapseThinking,
@@ -32,6 +33,11 @@ import {
 } from '../../services/settings.js'
 import { useTranslate, type TranslationKey, type TranslationMessage } from '../../i18n/index.js'
 import { saveFileNatively } from '../../services/native/fileSaver.js'
+import {
+  isLocationPermissionDenied,
+  locate,
+  supportsNativeLocation,
+} from '../../services/native/location.js'
 import {
   finishHistoryTask,
   startHistoryTask,
@@ -261,10 +267,47 @@ const LocationSetting = () => {
   const t = useTranslate()
   const locale = useSettings((state) => state.locale)
   const location = useSettings((state) => state.location)
+  const [locating, setLocating] = useState(false)
+  const nativeLocation = supportsNativeLocation()
   const province =
     location?.region === 'CN'
       ? provinces.find((item) => item.code === location.province)
       : undefined
+
+  /** 系统定位一次并回填省 / 市；未授权与定位失败分开提示 */
+  const detect = async () => {
+    if (locating) {
+      return
+    }
+    setLocating(true)
+    try {
+      const detected = await locate()
+      const matched = matchLocationName(detected.province, detected.city)
+      if (!matched) {
+        showToast({ key: 'locationDetectFailed', type: 'error' })
+        return
+      }
+      setLocation(matched)
+      const matchedProvince = provinces.find((item) => item.code === matched.province)
+      const matchedCity = matchedProvince?.cities.find((item) => item.code === matched.city)
+      // 直辖市省市同名（北京市 / 北京市）时只显示一次；没有市时不留尾部空格
+      const provinceName = matchedProvince?.name ?? ''
+      const cityName = matchedCity && matchedCity.name !== provinceName ? matchedCity.name : ''
+      showToast({
+        key: 'locationDetected',
+        params: { name: [provinceName, cityName].filter(Boolean).join(' ') },
+      })
+    } catch (error) {
+      showToast({
+        key: isLocationPermissionDenied(error)
+          ? 'locationPermissionDenied'
+          : 'locationDetectFailed',
+        type: 'error',
+      })
+    } finally {
+      setLocating(false)
+    }
+  }
 
   return (
     <SettingCell
@@ -275,6 +318,19 @@ const LocationSetting = () => {
         <div className={styles.locationSelectors}>
           {isChineseBrowser() ? (
             <>
+              {nativeLocation ? (
+                <button
+                  type="button"
+                  className={clsx(styles.locateButton, locating && styles.locateBusy)}
+                  aria-label={locating ? t('locationDetecting') : t('locationDetect')}
+                  title={locating ? t('locationDetecting') : t('locationDetect')}
+                  aria-busy={locating}
+                  disabled={locating}
+                  onClick={() => void detect()}
+                >
+                  {locating ? <IconLoadingOutline16 /> : <IconLocationOutline16 />}
+                </button>
+              ) : null}
               <Select
                 ariaLabel={t('settingsLocationProvince')}
                 className={styles.provinceSelect}

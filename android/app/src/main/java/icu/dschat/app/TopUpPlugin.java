@@ -7,33 +7,26 @@ import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 
-/** 应用内充值页：优先用 WebView 打开，失败时退化到系统浏览器。 */
+/**
+ * 前往充值：用 ACTION_VIEW 把充值页交给系统「默认浏览器」打开。
+ * 应用内不再内嵌 WebView，也不再注入平台登录态，登录与支付完全由浏览器自己的会话负责。
+ */
 @CapacitorPlugin(name = "TopUp")
 public class TopUpPlugin extends Plugin {
 
-    @PluginMethod
-    public void open(PluginCall call) {
-        String token = call.getString("token", "");
-        Intent intent = new Intent(getContext(), TopUpActivity.class);
-        intent.putExtra(TopUpActivity.EXTRA_TOKEN, token);
-        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        try {
-            getContext().startActivity(intent);
-            call.resolve();
-        } catch (Exception error) {
-            call.reject(error.getMessage() == null ? "无法打开充值页" : error.getMessage());
-        }
-    }
+    private static final String TOP_UP_URL = "https://platform.deepseek.com/top_up";
 
     @PluginMethod
-    public void openExternal(PluginCall call) {
-        Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse("https://platform.deepseek.com/top_up"));
+    public void open(PluginCall call) {
+        Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(TOP_UP_URL));
+        // 调用来自 WebView 桥接线程，启动 Activity 需要 NEW_TASK
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         try {
             getContext().startActivity(intent);
             call.resolve();
         } catch (Exception error) {
-            call.reject(error.getMessage() == null ? "无法打开浏览器" : error.getMessage());
+            // 没有浏览器、或默认浏览器无法处理 https 时都会抛异常（ActivityNotFoundException 等）
+            call.reject("无法打开浏览器");
         }
     }
 }

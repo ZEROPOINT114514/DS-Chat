@@ -12,6 +12,8 @@ declare const styles: {
   readonly "uploadButton": string;
   readonly "locationCell": string;
   readonly "locationSelectors": string;
+  readonly "locateButton": string;
+  readonly "locateBusy": string;
   readonly "provinceSelect": string;
   readonly "citySelect": string;
   readonly "regionSelect": string;

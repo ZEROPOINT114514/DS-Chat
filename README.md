@@ -5,10 +5,18 @@ DeepSeek 移动端客户端。界面按 DeepSeek 官方 Android App 重做，功
 
 ## 它是什么
 
-- **一个真的能用的 App**：安装包 `DS-Chat-1.5.1.apk`，Android 6.0+ 直接安装，不需要电脑、不需要浏览器。
+- **一个真的能用的 App**：安装包 `DS-Chat-1.6.0.apk`，Android 6.0+ 直接安装，不需要电脑、不需要浏览器。
 - **界面**：品牌蓝 `#4D6BFE`、鲸鱼标识、"我是 DeepSeek，很高兴见到你！"首页、气泡消息、输入卡片、
   深度思考 / 智能搜索胶囊按钮、顶栏 ☰ + 居中标题 + 新建对话，与官方 App 的移动端布局对齐。
 - **功能**：完整保留 chat-demo 的能力（见下），不是砍版。
+
+## 1.6.0 变更
+
+- **去充值改走系统浏览器**：删掉应用内 WebView 充值页（`TopUpActivity`）与 UserToken 注入，`TopUp` 插件只保留 `ACTION_VIEW`，按系统「默认浏览器」打开 platform.deepseek.com/top_up；没有可用浏览器时提示「无法打开浏览器」，不再有 Blank 页面或返回键退出问题。
+- **消费金额精确到分**：点选单日柱状图时，明细显示 `¥0.93` 这类两位小数，不再四舍五入成整数元；成本以「分」为单位整数累计，逐日合计、模型合计与总额严格相等（不会出现 5.309999）。
+- **上下文占用**：每轮「用量」面板底部新增「截止到本轮，上下文已占用 x%」，按 DeepSeek 1M 上下文窗口计算（prompt 三段 + 输出），并用环形进度条显示。
+- **额度按发送时间估算**：本轮与累计额度都改用该轮用户消息的发送时间判断高峰 / 空闲，打开面板不再重算，也不会因为看用量而变价；「空闲 / 高峰时段」徽标移到「本轮消耗额度」行，空闲为灰字灰底、高峰为鲸鱼蓝字淡蓝底。
+- **系统定位**：设置 → 通用设置 → 位置信息新增十字准星按钮，点击调用系统 GPS 取点，并用系统 Geocoder / BigDataCloud 反查中文省市后自动回填；仍可手动改省 / 市，也可随时再点一次重新定位。未授权与定位失败分开提示。
 
 ## 1.5.1 变更
 
@@ -86,7 +94,7 @@ DeepSeek 移动端客户端。界面按 DeepSeek 官方 Android App 重做，功
 ## 安装
 
 ```text
-adb install -r DS-Chat-1.5.1.apk
+adb install -r DS-Chat-1.6.0.apk
 ```
 
 或把 APK 传到手机点击安装（需允许"安装未知来源应用"）。
@@ -109,7 +117,7 @@ cd android
 $ANDROID_HOME/build-tools/34.0.0/zipalign -p 4 app-release-unsigned.apk aligned.apk
 $ANDROID_HOME/build-tools/34.0.0/apksigner sign \
   --ks android/keystore/release.jks \
-  --out DS-Chat-1.5.1.apk aligned.apk
+  --out DS-Chat-1.6.0.apk aligned.apk
 ```
 
 签名密钥自己生成、自己保管，**不在仓库里**：

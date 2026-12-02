@@ -316,11 +316,25 @@ export const parseUsage = (
       if (!day || !modelDay) {
         continue
       }
-      const cost = toNumber(bucket.cost)
-      day.cost += cost
-      modelDay.cost += cost
-      model.cost += cost
+      // 成本先以「分」为整数单位累加，避免浮点累加产生 5.309999 之类的尾数
+      const cents = Math.round(toNumber(bucket.cost) * 100)
+      day.cost += cents
+      modelDay.cost += cents
     }
+  }
+
+  // 逐日 / 逐模型的合计都来自整数「分」，最后统一换算成元，
+  // 因此 totals.cost 恒等于各日之和、model.cost 恒等于该模型各日之和
+  const totalCents = days.reduce((sum, day) => sum + day.cost, 0)
+  for (const day of days) {
+    day.cost = day.cost / 100
+  }
+  for (const model of models.values()) {
+    const modelCents = model.days.reduce((sum, modelDay) => sum + modelDay.cost, 0)
+    for (const modelDay of model.days) {
+      modelDay.cost = modelDay.cost / 100
+    }
+    model.cost = modelCents / 100
   }
 
   // 每个模型的其他计费维度换算成图表序列
@@ -339,14 +353,14 @@ export const parseUsage = (
       .sort((a, b) => b.total - a.total)
   }
 
-  const totals = days.reduce(
+  const sums = days.reduce(
     (sum, day) => ({
-      cost: sum.cost + day.cost,
       requests: sum.requests + day.requests,
       tokens: sum.tokens + day.tokens,
     }),
-    { cost: 0, requests: 0, tokens: 0 }
+    { requests: 0, tokens: 0 }
   )
+  const totals = { cost: totalCents / 100, ...sums }
   const sorted = [...models.values()].sort((a, b) => b.cost - a.cost || b.tokens - a.tokens)
   return { days, models: sorted, totals }
 }

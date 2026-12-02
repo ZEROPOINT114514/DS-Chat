@@ -1,6 +1,6 @@
 import { useTranslate } from '../../i18n/index.js'
 import clsx from 'clsx'
-import { memo, useState } from 'react'
+import { memo, useMemo, useState } from 'react'
 import {
   IconChartOutline16,
   IconRefreshOutline16,
@@ -10,7 +10,7 @@ import { describeReply } from '../../services/chat/describe.js'
 import { canContinueReply } from '../../services/chat/reply.js'
 import { continueReply, regenerateReply, useChatStore } from '../../services/chat/store.js'
 import { getVisibleMessages } from '../../services/chat/branches.js'
-import { costOf } from '../../services/cost.js'
+import { contextUsageOf, costOf } from '../../services/cost.js'
 import { openTopUp } from '../../services/native/topUp.js'
 import { stopReadAloud } from '../../services/speech/readAloud.js'
 import type { AssistantMessage as AssistantMessageType } from '../../services/chat/types.js'
@@ -53,25 +53,34 @@ export const AssistantMessage = memo(function AssistantMessage({
   const view = useReplyView(message, streaming)
   const session = useChatStore((state) => state.sessionCache[sessionId])
   const [usageOpen, setUsageOpen] = useState(false)
-  const [usageAt, setUsageAt] = useState(0)
-  const round = costOf(message.usage, usageAt || Date.now())
-  /** 截止至本轮：把当前分支上本条及之前的回答额度累加 */
-  const cumulative = () => {
-    if (!session) {
-      return round.total
-    }
+  /**
+   * 额度估算一律以「该轮用户消息的发送时间」判断高峰 / 空闲：
+   * 顺序扫描当前可见分支，记住最近一条用户消息的时间，遇到本条回答即取该时间；
+   * 这样打开用量面板不会再引起任何与当前时间相关的重算。
+   * 累计额度同样逐轮使用各自的发送时间，只统计当前分支且到本条为止。
+   */
+  const { round, cumulative } = useMemo(() => {
+    const messages = session ? getVisibleMessages(session) : []
+    let lastSentAt = 0
     let total = 0
-    // 只累加当前可见分支，重生成产生的兄弟版本不计入
-    for (const item of getVisibleMessages(session)) {
-      if (item.role === 'assistant') {
-        total += costOf(item.usage, usageAt).total
+    let totalFound = false
+    let roundAt = message.createdAt
+    for (const item of messages) {
+      if (item.role === 'user') {
+        lastSentAt = item.createdAt
+        continue
       }
+      const at = lastSentAt || item.createdAt
+      total += costOf(item.usage, at).total
       if (item.id === message.id) {
+        roundAt = at
+        totalFound = true
         break
       }
     }
-    return total
-  }
+    const roundCost = costOf(message.usage, roundAt)
+    return { round: roundCost, cumulative: totalFound ? total : roundCost.total }
+  }, [session, message.createdAt, message.id, message.usage])
   const panelEntry = useSearchPanel((state) => state.entry)
   const notice = streaming ? null : describeReply(message)
   // 安全拒绝：已下发的思考与正文按协议丢弃，只显示模板答复。
@@ -174,10 +183,7 @@ export const AssistantMessage = memo(function AssistantMessage({
                 icon={<IconChartOutline16 />}
                 tooltip={t('roundUsage')}
                 tooltipPlacement="bottom"
-                onClick={() => {
-                  setUsageAt(Date.now())
-                  setUsageOpen(true)
-                }}
+                onClick={() => setUsageOpen(true)}
               />
             ) : null}
             {responseText && !refused ? (
@@ -214,7 +220,8 @@ export const AssistantMessage = memo(function AssistantMessage({
         <RoundUsageSheet
           open
           round={round}
-          cumulative={cumulative()}
+          cumulative={cumulative}
+          context={contextUsageOf(message.usage)}
           onClose={() => setUsageOpen(false)}
         />
       ) : null}
